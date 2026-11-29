@@ -847,6 +847,9 @@ static void usage(FILE *out, const char *prog){
         "                   until an Error Reset, as the real SCC does.  Off by\n"
         "                   default, where the endpoint holds the byte instead and\n"
         "                   nothing can ever be lost\n"
+        "  --rtsctsN        a 7-wire loopback on wired port N (1-5): its CTS\n"
+        "                   follows its own RTS, and the endpoint's bytes wait\n"
+        "                   while RTS is off.  Without it CTS is always on\n"
         "  --rtc=WHEN       seed the MSM58321 clock: \"host\" (default), \"none\"\n"
         "                   for a machine with no module fitted, or an explicit\n"
         "                   YYYY-MM-DDTHH:MM:SS (the module has no battery here)\n"
@@ -930,6 +933,7 @@ int main(int argc, char **argv){
     const char *disk1 = NULL, *geom0 = NULL, *geom1 = NULL;
     const char *rtcseed = "host", *wire = NULL, *g_inmark = NULL;
     const char *wireN[SCC_PORTS] = {0};   /* --wire1 .. --wire5, by port number */
+    bool rtscts[SCC_PORTS] = {0};         /* --rtscts1 .. --rtscts5 */
     bool lr_scc = false, rx_overrun = false, hr_board = false, lc_card = false, lc_slots = false;
     const char *lc_screen = NULL, *lc_bitmap = NULL, *hr_bitmap = NULL;
     uint8_t ram_lo = 0x08, ram_hi = 0x17;   /* the 1 MB motherboard, as fitted */
@@ -1020,9 +1024,11 @@ int main(int argc, char **argv){
              * and cannot be handed to a socket. */
             int matched = 0;
             for (int p = SERPORT_MB_A; p < SCC_PORTS; p++) {
-                char opt[10];
+                char opt[12];
                 snprintf(opt, sizeof opt, "--wire%d", p);
                 if ((v = opt_value(argv,argc,&i,opt))) { wireN[p] = v; matched = 1; break; }
+                snprintf(opt, sizeof opt, "--rtscts%d", p);
+                if (!strcmp(argv[i], opt)) { rtscts[p] = true; matched = 1; break; }
             }
             if (!matched) { fprintf(stderr,"unknown arg: %s\n\n", argv[i]); usage(stderr, argv[0]); return 2; }
         }
@@ -1151,6 +1157,11 @@ int main(int argc, char **argv){
     if (getenv("C900_CPU_HZ")) m->vdc.hz = strtoull(getenv("C900_CPU_HZ"), 0, 0);
     m->rx_overrun_on = rx_overrun;
     for (int p = SERPORT_MB_A; p < SCC_PORTS; p++) {
+        m->rtscts_port[p] = rtscts[p];
+        if (rtscts[p] && !wireN[p] && !(p == SERPORT_MB_A && wire)) {
+            fprintf(stderr,"--rtscts%d: port %d is not wired\n", p, p);
+            return 2;
+        }
         if (!wireN[p]) continue;
         if (m->wire_port_on[p]) { fprintf(stderr,"--wire%d: port %d is already wired\n", p, p); return 2; }
         if (wire_open_n(p, wireN[p], wtrace) != 0) return 1;

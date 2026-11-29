@@ -64,6 +64,9 @@ The command line accepts the following arguments. Value options may be written e
   port 1. Ports 2-5 fit the LR board.
 - `--rx-overrun` — let a receiver lose a byte that arrives before the guest read the
   last one, latching Rx Overrun as the SCC does.
+- `--rtsctsN` — a 7-wire loopback on wired port N: its CTS follows its own RTS, and
+  the endpoint's bytes wait while RTS is off, as a peer honouring RTS would hold them.
+  Without it CTS is always asserted.
 - `--rtc=WHEN` — seed the clock: `host` (default), `none` for no module, or
   `YYYY-MM-DDTHH:MM:SS`.
 - `--rtc-ips=N` — instructions per RTC second (default 1500000).

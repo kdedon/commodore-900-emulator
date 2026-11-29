@@ -386,6 +386,11 @@ struct Machine {
      * real chip: the new byte lands, the old one is gone, and RR1 D5 latches
      * the overrun until an Error Reset. */
     bool    rx_overrun_on;
+    /* A 7-wire loopback on a wired port (--rtsctsN): the port's CTS input
+     * (RR0 D5) follows its own RTS output (WR5 D1), and the host endpoint's
+     * bytes wait while RTS is off, as a peer honouring RTS holds them.  Off,
+     * CTS is always asserted, as on the 3-wire connector. */
+    bool    rtscts_port[SCC_PORTS];
 
     Disk disk;           /* hard disk, command block at hdc_cmdblk */
     Disk disk1;          /* optional second hard disk (LUN bit 5) */

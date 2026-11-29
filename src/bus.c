@@ -214,6 +214,8 @@ static uint8_t scc_read(Machine *m, int chip, int chan, int addrReg){
     case 0: {                         /* RR0: Rx avail / Tx empty / DCD / CTS */
         uint8_t v = 0x04 | 0x40 | 0x08 | 0x20;   /* Tx empty, all sent, DCD, CTS */
         if (ch->rx_avail) v |= 0x01;
+        if (m->rtscts_port[chip * 2 + chan] && !(ch->wr[5] & 0x02))
+            v &= (uint8_t)~0x20;      /* CTS looped from RTS, which is off */
         /* A run of console RR0 polls finding the receiver empty, with no
          * transmit in between, means the guest is blocked reading the
          * console: a polling console-input loop reads RR0 continuously,
@@ -459,6 +461,8 @@ void scc_wire_service(Machine *m){
          * host endpoint keeps the byte, so nothing is ever lost.  On, the byte
          * is taken anyway and the unread one is destroyed. */
         if (ch->rx_avail && !m->rx_overrun_on) continue;
+        /* A 7-wire peer sends nothing while the guest's RTS is off. */
+        if (m->rtscts_port[port] && !(ch->wr[5] & 0x02)) continue;
         int wb = wire_poll_char_n(port);
         if (wb >= 0) scc_rx_deliver(m, ch, (uint8_t)wb);
     }
